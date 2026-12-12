@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isClosed, LiveDataSource, turnError } from '../data/LiveDataSource';
 import { CockpitEvent, SessionSummary } from '../types';
 import { ev, flush, until, untilAdvanced } from './helpers';
+import { expectConsole } from './setup';
 
 const BASE = 'http://cockpit.test';
 
@@ -418,6 +419,8 @@ describe('LiveDataSource', () => {
   });
 
   it('R2#6 a failed fetch or a broken stream reconnects from the last store and seq, and stops on unsubscribe', async () => {
+    // The fetch that fails and the stream that breaks are each said once.
+    expectConsole('warn', /^Event stream interrupted, reconnecting: TypeError: (Failed to fetch|network error)$/);
     vi.useFakeTimers();
     const streams: string[] = [];
     let attempt = 0;
@@ -568,6 +571,8 @@ describe('a stream that goes silent', () => {
   // The service restarted behind a proxy, or the laptop slept: the connection
   // stays open and sends nothing, not even the ping that comes every 15 s.
   it('is closed after idleMs, said to be down, and opened again from the last seq', async () => {
+    // The silent stream is closed by its own abort, and that is said.
+    expectConsole('warn', /^Event stream interrupted, reconnecting: AbortError: aborted$/);
     const streams: string[] = [];
     const enc = new TextEncoder();
     vi.stubGlobal(

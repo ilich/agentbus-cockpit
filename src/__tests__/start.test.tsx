@@ -10,7 +10,21 @@ import { isAgentBusCopy } from '../data/folders';
 import { FOLDER_CHECK_POLL_MS, LiveDataSource } from '../data/LiveDataSource';
 import { buildTurns } from '../data/turns';
 import { CockpitEvent } from '../types';
-import { choose as chooseOpt, click, continuedLine, ev, flush, optionsOf, panelOpen, render, rowSession, selectIn, shownSession } from './helpers';
+import {
+  choose as chooseOpt,
+  click,
+  continuedLine,
+  ev,
+  flush,
+  NO_SUCH_PATH,
+  optionsOf,
+  panelOpen,
+  render,
+  rowSession,
+  selectIn,
+  sessionEventsPage,
+  shownSession,
+} from './helpers';
 
 const BASE = 'http://cockpit.test';
 
@@ -259,11 +273,7 @@ function fakeService(opts: {
       return json({ error: 'no such turn' }, 404);
     }
     const m = p.match(/^\/api\/v0\/sessions\/([^/]+)\/events$/);
-    if (m && method === 'GET' && url.searchParams.has('turn')) {
-      const turn = url.searchParams.get('turn')!;
-      const list = Object.values(state.events).flat().filter((e) => e.turn === turn);
-      return json({ store: 'st_1', events: list, next_after: null });
-    }
+    if (m && method === 'GET') return json(sessionEventsPage(state.events[decodeURIComponent(m[1])] ?? [], url, 'st_1'));
     if (p === '/api/v0/events') {
       const stream = new ReadableStream<Uint8Array>({
         start(c) {
@@ -273,7 +283,7 @@ function fakeService(opts: {
       });
       return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     }
-    return json({ error: 'not found' }, 404);
+    return json(NO_SUCH_PATH, 404);
   });
   const push = async (e: CockpitEvent) => {
     e.seq = ++seq;

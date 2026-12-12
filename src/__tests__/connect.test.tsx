@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentsColumn } from '../components/AgentsColumn';
 import { Cockpit } from '../Cockpit';
-import { click, ev, flush, render } from './helpers';
+import { click, ev, flush, NO_SUCH_PATH, render, sessionEventsPage } from './helpers';
 
 const ADDR = 'http://127.0.0.1:8787';
 const TOKEN = 'tok-test-1234';
@@ -64,8 +64,8 @@ function fakeService() {
     if (/^\/api\/v0\/turns\/[^/]+$/.test(url.pathname)) {
       return json({ store: 'st_1', seq: 5, turn: { id: 'T1', session: 'live-abc', state: 'finished', prompt: 'live prompt' } });
     }
-    if (url.pathname === '/api/v0/sessions/live-abc/events' && url.searchParams.get('turn') === 'T1') return json({ store: 'st_1', events: events.slice(1), next_after: null });
-    return json({}, 404);
+    if (url.pathname === '/api/v0/sessions/live-abc/events') return json(sessionEventsPage(events, url, 'st_1'));
+    return json(NO_SUCH_PATH, 404);
   });
   return { fn, calls };
 }

@@ -421,13 +421,17 @@ describe('the map', () => {
     await until(() => !!r.container.querySelector('.map'), 'the map page');
     // The person's session p asks b, whose run holds it open: both show, b
     // under p.
-    lr.push(ev({ session: 'p', kind: 'turn.started', turn: 'T1', text: 'coordinate', agent: 'claude', folder: '/w' }));
-    lr.push(ev({ session: 'b', kind: 'run.started', hold: 'h-b', agent: 'claude', folder: '/w' }));
-    lr.push(ev({ session: 'b', kind: 'turn.started', turn: 'B1', text: 'build', agent: 'claude', folder: '/w', origin: { kind: 'asked', session: 'p', turn: 'T1' } }));
+    await act(async () => {
+      lr.push(ev({ session: 'p', kind: 'turn.started', turn: 'T1', text: 'coordinate', agent: 'claude', folder: '/w' }));
+      lr.push(ev({ session: 'b', kind: 'run.started', hold: 'h-b', agent: 'claude', folder: '/w' }));
+      lr.push(ev({ session: 'b', kind: 'turn.started', turn: 'B1', text: 'build', agent: 'claude', folder: '/w', origin: { kind: 'asked', session: 'p', turn: 'T1' } }));
+    });
     await until(() => !!r.container.querySelector('.map-node[data-session="p"] .map-node[data-session="b"]'), 'the asked session under its asker');
     // A new ask shows without a reload.
-    lr.push(ev({ session: 'b2', kind: 'run.started', hold: 'h-b2', agent: 'claude', folder: '/w' }));
-    lr.push(ev({ session: 'b2', kind: 'turn.started', turn: 'B2', text: 'review', agent: 'claude', folder: '/w', origin: { kind: 'asked', session: 'p', turn: 'T1' } }));
+    await act(async () => {
+      lr.push(ev({ session: 'b2', kind: 'run.started', hold: 'h-b2', agent: 'claude', folder: '/w' }));
+      lr.push(ev({ session: 'b2', kind: 'turn.started', turn: 'B2', text: 'review', agent: 'claude', folder: '/w', origin: { kind: 'asked', session: 'p', turn: 'T1' } }));
+    });
     await until(() => !!r.container.querySelector('.map-node[data-session="b2"]'), 'the new ask on the map');
     await click(r.container.querySelector('.map-node[data-session="b"] > .map-line .map-title'));
     await until(() => window.location.pathname === '/' && !!r.container.querySelector('#c-head'), 'the cockpit, on the asked session');

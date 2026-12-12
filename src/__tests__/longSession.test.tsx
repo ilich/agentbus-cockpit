@@ -27,7 +27,7 @@ vi.mock('../components/RightPanel', async (load) => {
 import { App } from '../App';
 import { LiveDataSource, TURN_PAGE } from '../data/LiveDataSource';
 import { CockpitEvent } from '../types';
-import { click, flush, render, unmountAll } from './helpers';
+import { click, flush, NO_SUCH_PATH, render, sessionEventsPage, unmountAll } from './helpers';
 
 const BASE = 'http://cockpit.test';
 const LONG = 1200;
@@ -111,6 +111,8 @@ function fakeService(count: number) {
       const t = turns[n - 1];
       return json({ store: 'st', events: t ? turnEvents(n, t.state !== 'running') : [], next_after: null });
     }
+    // This session ran no ! commands: a read of its events by kind finds none.
+    if (evs) return json(sessionEventsPage([], url, 'st'));
     if (p === '/api/v0/events') {
       const stream = new ReadableStream<Uint8Array>({
         start(c) {
@@ -120,7 +122,7 @@ function fakeService(count: number) {
       });
       return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     }
-    return json({ error: 'not found' }, 404);
+    return json(NO_SUCH_PATH, 404);
   });
   const push = async (e: Partial<CockpitEvent> & { kind: string }) => {
     const full = { id: `p${++seq}`, seq, session: 's1', time: at(count + 1), ...e } as CockpitEvent;

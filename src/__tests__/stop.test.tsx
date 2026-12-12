@@ -8,7 +8,7 @@ import { LiveDataSource } from '../data/LiveDataSource';
 import { ReplayDataSource } from '../data/ReplayDataSource';
 import { buildTurns } from '../data/turns';
 import { CockpitEvent, DataSource } from '../types';
-import { click, ev, flush, jsonl, render } from './helpers';
+import { click, ev, flush, jsonl, NO_SUCH_PATH, oneTurn, render, sessionEventsPage } from './helpers';
 
 const BASE = 'http://cockpit.test';
 
@@ -93,12 +93,14 @@ function fakeService(opts: { sessions: ReturnType<typeof row>[]; events: Record<
     if (stop && method === 'POST') {
       return opts.stop ? opts.stop() : json({ session: 's1', turn: decodeURIComponent(stop[1]) }, 202);
     }
-    const m = p.match(/^\/api\/v0\/sessions\/([^/]+)\/events$/);
-    if (m && method === 'GET' && url.searchParams.has('turn')) {
-      const turn = url.searchParams.get('turn')!;
-      const list = Object.values(state.events).flat().filter((e) => e.turn === turn);
-      return json({ store: 'st_1', events: list, next_after: null });
+    const tm = p.match(/^\/api\/v0\/turns\/([^/]+)$/);
+    if (tm && method === 'GET') {
+      const s = url.searchParams.get('session') ?? '';
+      const one = oneTurn(s, state.events[s] ?? [], decodeURIComponent(tm[1]), 'st_1', seq);
+      return json(one.body, one.status);
     }
+    const m = p.match(/^\/api\/v0\/sessions\/([^/]+)\/events$/);
+    if (m && method === 'GET') return json(sessionEventsPage(state.events[decodeURIComponent(m[1])] ?? [], url, 'st_1'));
     if (p === '/api/v0/events') {
       const stream = new ReadableStream<Uint8Array>({
         start(c) {
@@ -108,7 +110,7 @@ function fakeService(opts: { sessions: ReturnType<typeof row>[]; events: Record<
       });
       return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     }
-    return json({ error: 'not found' }, 404);
+    return json(NO_SUCH_PATH, 404);
   });
   // Store an event, then stream it.
   const push = async (e: CockpitEvent) => {

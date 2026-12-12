@@ -246,7 +246,7 @@ describe('asked work across sessions', () => {
     expect(r.container.querySelector('#c-waiting')).toBeNull(); // no line above the conversation
     expect(r.container.querySelectorAll('.m-origin').length).toBe(0); // no result delivered yet
     // The child's run ends: the waiting line goes.
-    lr.push(ev({ session: 'c', kind: 'run.ended', hold: 'h-c' }));
+    await act(async () => lr.push(ev({ session: 'c', kind: 'run.ended', hold: 'h-c' })));
     await until(() => r.container.querySelector('.waiting-on .wait-row') === null, 'the waiting line gone');
     r.unmount();
   });

@@ -1,6 +1,7 @@
 import React, { act, useState } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { ReplayDataSource } from '../data/ReplayDataSource';
+import { buildTurns } from '../data/turns';
 import { CockpitEvent, DataSource, EventSelection, SessionDetail } from '../types';
 import { MachinesProps, useMachines } from '../components/MachinesTab';
 import { onTestFailed, TestRunner, vi } from 'vitest';
@@ -19,6 +20,43 @@ export function ev(fields: Partial<CockpitEvent> & { kind: string }): CockpitEve
 
 export function jsonl(events: CockpitEvent[]): string {
   return events.map((e) => JSON.stringify(e)).join('\n');
+}
+
+// What a fake AgentBus answers, the way the real one does (agentbus/api), so
+// the cockpit under test meets the API it meets in use. Every error AgentBus
+// sends is {"error": <fixed wording>} (api.go, writeError); a path it has no
+// route for answers 404 with this wording (routes.go).
+export const NO_SUCH_PATH = { error: 'no such API path' } as const;
+
+// GET /api/v0/sessions/{id}/events over one session's stored events, as
+// AgentBus reads them (routes.go, sessionEvents): with turn, only that turn's
+// events; with kind and no turn, only the events of those kinds; with neither,
+// all of them. Oldest first. The route has no 404: a session with no such
+// events answers an empty page.
+export function sessionEventsPage(events: CockpitEvent[], url: URL, store: string) {
+  const turn = url.searchParams.get('turn');
+  const kinds = url.searchParams.get('kind')?.split(',');
+  const list = events.filter((e) => (turn ? e.turn === turn : kinds ? kinds.includes(e.kind) : true));
+  return { store, events: list, next_after: null };
+}
+
+// GET /api/v0/turns/{id}?session=<id> as AgentBus answers it (routes.go,
+// getTurn): the turn with its whole prompt and reply, which the turn list
+// leaves out, or 404 "no such turn" (runs.go).
+export function oneTurn(session: string, events: CockpitEvent[], turnId: string, store: string, seq: number) {
+  const t = buildTurns(session, events).find((x) => x.id === turnId);
+  if (!t) return { status: 404, body: { error: 'no such turn' } };
+  const turn = {
+    id: t.id,
+    session,
+    state: t.state,
+    started_seq: t.startedSeq,
+    prompt: t.detail!.rawPrompt ?? '',
+    reply: t.detail!.agentResponse,
+    model: t.model,
+    model_calls: t.modelCalls,
+  };
+  return { status: 200, body: { store, seq, turn } };
 }
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
