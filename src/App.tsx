@@ -12,6 +12,7 @@ import { MapPage } from './components/MapPage';
 import { useRunners } from './components/RunnersList';
 import { usePage, type Nav, type Page } from './page';
 import { Loading, Notice, OpenKey } from './components/Notice';
+import { Guard, GuardFallback, guardNotice } from './components/Guard';
 import { UnsentCards } from './components/UnsentCards';
 import { NextStep as NextStepHint } from './components/NextStep';
 import { nextStep } from './data/nextStep';
@@ -344,13 +345,23 @@ interface AppProps {
 }
 
 // App gives every message on its screens a way to open a key it names.
+// A page that fails to draw shows its error in place of the page; another
+// page drawn, or Try again, draws it anew.
+const pageFailed: GuardFallback = (error, retry) => (
+  <div id="app" className="app-loading">
+    {guardNotice(error, retry)}
+  </div>
+);
+
 export const App: React.FC<AppProps> = (props) => {
   const [page, goPage] = usePage();
   const keys = !!props.dataSource && ownPageShown('keys', props.dataSource);
   const openKey = useMemo(() => (keys ? (id: string) => goPage('keys', `#${id}`) : undefined), [keys, goPage]);
   return (
     <OpenKey.Provider value={openKey}>
-      <Screens {...props} page={page} goPage={goPage} />
+      <Guard resetKey={page} fallback={pageFailed}>
+        <Screens {...props} page={page} goPage={goPage} />
+      </Guard>
     </OpenKey.Provider>
   );
 };
@@ -2340,6 +2351,7 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
       )}
       {agentsColumn()}
 
+      <Guard fallback={(error, retry) => <section id="sessions">{guardNotice(error, retry)}</section>}>
       <SessionsColumn
         sessions={personSessions}
         nodeOf={tree.node}
@@ -2385,6 +2397,23 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
         archivedCount={archivedCount}
         onToggleArchived={archivedCount > 0 || showArchived ? () => setShowArchived((v) => !v) : undefined}
       />
+      </Guard>
+
+      {/* A session that fails to draw fails its column alone; opening
+          another draws the column anew. */}
+      <Guard
+        resetKey={draft ? draftKey(draft.id) : sessionView?.id}
+        fallback={(error, retry) => (
+          <main id="convo">
+            <header id="c-head" className="colhead">
+              <BackButton label="Sessions" onClick={() => columns.back('convo')} />
+            </header>
+            <div id="c-msgs" className="colbody">
+              {guardNotice(error, retry)}
+            </div>
+          </main>
+        )}
+      >
 
       {draft ? (
         <ConvoColumn
@@ -2520,11 +2549,16 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
           {offers}
         </main>
       )}
+      </Guard>
 
       {/* Between 900 and 1200px the panel lies over the chat: a scrim covers
           the chat, and a click on it closes the panel (styles/narrow.css). */}
       {panelOpen && <div className="panel-scrim" aria-hidden="true" onClick={closePanel} />}
       <div className="panel-slot" hidden={!panelOpen}>
+      <Guard
+        resetKey={`${applyOpen ? 'apply' : 'turn'}/${sessionView?.id}/${selectedTurn?.id}/${selectedCallId}`}
+        fallback={(error, retry) => <section id="right">{guardNotice(error, retry)}</section>}
+      >
       {applyOpen && previewSession ? (
         <ApplyPanel
           key={previewSession}
@@ -2618,6 +2652,7 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
         tabs={panelTabs}
       />
       )}
+      </Guard>
       </div>
 
       {newSession && canStart && (

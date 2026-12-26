@@ -12,6 +12,7 @@ import { oldAfterDays, oldWord } from '../data/oldSession';
 import { turnAtWork } from '../data/turnState';
 import { doingLook, endedState, TreeNode } from '../data/tree';
 import { TitleEdit } from './TitleEdit';
+import { Guard, guardNotice } from './Guard';
 
 interface SessionsColumnProps {
   // Only the sessions the person started (data/tree.ts startedByPerson).
@@ -204,9 +205,19 @@ export const SessionsColumn: React.FC<SessionsColumnProps> = ({
           // The selected row is the session's header: its name starts a
           // rename, and it adds the session id with a copy button.
           const pick = !isSelected && !isEditing;
+          // A record the row cannot draw fails that row alone, and its row is
+          // drawn again when the record next changes.
           return (
-            <Row
+            <Guard
               key={s.id}
+              resetKey={s.last}
+              fallback={(error, retry) => (
+                <div className="row sess" role="listitem" data-session={s.id}>
+                  {guardNotice(error, retry)}
+                </div>
+              )}
+            >
+            <Row
               className="sess"
               data-session={s.id}
               on={isSelected}
@@ -238,6 +249,7 @@ export const SessionsColumn: React.FC<SessionsColumnProps> = ({
               }
               actions={onRename && !isEditing && <RowAction act="edit" name={s.title} onClick={() => setEditing(s.id)} />}
             />
+            </Guard>
           );
         })}</Rows>}
         {onToggleArchived && (
