@@ -11,21 +11,26 @@ export type GuardFallback = (error: Error, retry: () => void) => React.ReactNode
 // text, say) fails only the row, column or panel that draws it; the rest of
 // the cockpit stays. Without one, React drops the whole page.
 //
-// The part is drawn again on Try again, and whenever resetKey changes: another
-// session opened, or the record read again with new data.
+// The part is drawn again on Try again, and whenever one of resetKeys changes:
+// another session opened, or the data it draws read again (a list, a row, a
+// turn), which may have come back right.
+//
+// A Guard catches errors in what renders under it, not in the props worked
+// out before it: work a part's props out inside Inside, under the Guard.
 export class Guard extends React.Component<
-  { children: React.ReactNode; resetKey?: unknown; fallback?: GuardFallback },
-  { error: Error | null; key: unknown }
+  { children: React.ReactNode; resetKeys?: readonly unknown[]; fallback?: GuardFallback },
+  { error: Error | null; keys: readonly unknown[] }
 > {
-  state = { error: null as Error | null, key: this.props.resetKey };
+  state = { error: null as Error | null, keys: this.props.resetKeys ?? [] };
 
   static getDerivedStateFromError(error: unknown) {
     return { error: error instanceof Error ? error : new Error(String(error)) };
   }
 
-  static getDerivedStateFromProps(props: { resetKey?: unknown }, state: { error: Error | null; key: unknown }) {
-    if (Object.is(props.resetKey, state.key)) return null;
-    return { error: null, key: props.resetKey };
+  static getDerivedStateFromProps(props: { resetKeys?: readonly unknown[] }, state: { error: Error | null; keys: readonly unknown[] }) {
+    const keys = props.resetKeys ?? [];
+    if (keys.length === state.keys.length && keys.every((k, i) => Object.is(k, state.keys[i]))) return null;
+    return { error: null, keys };
   }
 
   retry = () => this.setState({ error: null });
@@ -36,6 +41,10 @@ export class Guard extends React.Component<
     return (this.props.fallback ?? guardNotice)(error, this.retry);
   }
 }
+
+// Draws what its function returns, worked out as it renders: an error there
+// is caught by the Guard above, as one in a child would be.
+export const Inside: React.FC<{ children: () => React.ReactNode }> = ({ children }) => <>{children()}</>;
 
 // The plain fallback: the error's own words, then Try again.
 export const guardNotice: GuardFallback = (error, retry) => (

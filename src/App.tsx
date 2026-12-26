@@ -12,12 +12,13 @@ import { MapPage } from './components/MapPage';
 import { useRunners } from './components/RunnersList';
 import { usePage, type Nav, type Page } from './page';
 import { Loading, Notice, OpenKey } from './components/Notice';
-import { Guard, GuardFallback, guardNotice } from './components/Guard';
+import { Guard, GuardFallback, guardNotice, Inside } from './components/Guard';
+import { PanelHead } from './components/PanelHead';
 import { UnsentCards } from './components/UnsentCards';
 import { NextStep as NextStepHint } from './components/NextStep';
 import { nextStep } from './data/nextStep';
 import { turnNotReady } from './data/turnNotReady';
-import { PRODUCT, SESSION, Sessions, SESSIONS } from './words';
+import { PRODUCT, SESSION, Session, Sessions, SESSIONS } from './words';
 import { useColumns } from './columns';
 import { BackButton } from './components/BackButton';
 import { useTabShown } from './data/useTabShown';
@@ -359,7 +360,7 @@ export const App: React.FC<AppProps> = (props) => {
   const openKey = useMemo(() => (keys ? (id: string) => goPage('keys', `#${id}`) : undefined), [keys, goPage]);
   return (
     <OpenKey.Provider value={openKey}>
-      <Guard resetKey={page} fallback={pageFailed}>
+      <Guard resetKeys={[page]} fallback={pageFailed}>
         <Screens {...props} page={page} goPage={goPage} />
       </Guard>
     </OpenKey.Provider>
@@ -2351,7 +2352,10 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
       )}
       {agentsColumn()}
 
-      <Guard fallback={(error, retry) => <section id="sessions">{guardNotice(error, retry)}</section>}>
+      {/* Each part's props are worked out inside Inside, under its Guard, and
+          the part is drawn again when the data it shows is read again. */}
+      <Guard resetKeys={[personSessions, tree]} fallback={(error, retry) => <section id="sessions">{guardNotice(error, retry)}</section>}>
+      <Inside>{() => (
       <SessionsColumn
         sessions={personSessions}
         nodeOf={tree.node}
@@ -2397,12 +2401,13 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
         archivedCount={archivedCount}
         onToggleArchived={archivedCount > 0 || showArchived ? () => setShowArchived((v) => !v) : undefined}
       />
+      )}</Inside>
       </Guard>
 
       {/* A session that fails to draw fails its column alone; opening
-          another draws the column anew. */}
+          another, or its row or turns read again, draws the column anew. */}
       <Guard
-        resetKey={draft ? draftKey(draft.id) : sessionView?.id}
+        resetKeys={[draft ? draftKey(draft.id) : sessionView?.id, shownRow, turns, shownPreview]}
         fallback={(error, retry) => (
           <main id="convo">
             <header id="c-head" className="colhead">
@@ -2414,8 +2419,8 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
           </main>
         )}
       >
-
-      {draft ? (
+      <Inside>{() => (
+      draft ? (
         <ConvoColumn
           key={`draft-${draft.id}`}
           session={{
@@ -2548,18 +2553,31 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
           </div>
           {offers}
         </main>
-      )}
+      )
+      )}</Inside>
       </Guard>
 
       {/* Between 900 and 1200px the panel lies over the chat: a scrim covers
           the chat, and a click on it closes the panel (styles/narrow.css). */}
       {panelOpen && <div className="panel-scrim" aria-hidden="true" onClick={closePanel} />}
       <div className="panel-slot" hidden={!panelOpen}>
+      {/* The panel keeps its close: on a narrow screen it is the only column
+          shown, and Try again may fail again. */}
       <Guard
-        resetKey={`${applyOpen ? 'apply' : 'turn'}/${sessionView?.id}/${selectedTurn?.id}/${selectedCallId}`}
-        fallback={(error, retry) => <section id="right">{guardNotice(error, retry)}</section>}
+        resetKeys={[applyOpen, sessionView?.id, selectedTurn, selectedCallId, shownPreview, shownRow]}
+        fallback={(error, retry) => (
+          <section id="right">
+            <PanelHead up={[]} onClose={closePanel}>
+              {Session}
+            </PanelHead>
+            <div id="d-body" className="colbody">
+              {guardNotice(error, retry)}
+            </div>
+          </section>
+        )}
       >
-      {applyOpen && previewSession ? (
+      <Inside>{() => (
+      applyOpen && previewSession ? (
         <ApplyPanel
           key={previewSession}
           preview={shownPreview?.p ?? null}
@@ -2651,7 +2669,8 @@ const Screens: React.FC<AppProps & { page: Page; goPage: (to: Page, hash?: strin
         rev={selectedTurn ? (turnRev[selectedTurn.id] ?? 0) + reloadKey : 0}
         tabs={panelTabs}
       />
-      )}
+      )
+      )}</Inside>
       </Guard>
       </div>
 

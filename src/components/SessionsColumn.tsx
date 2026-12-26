@@ -12,7 +12,7 @@ import { oldAfterDays, oldWord } from '../data/oldSession';
 import { turnAtWork } from '../data/turnState';
 import { doingLook, endedState, TreeNode } from '../data/tree';
 import { TitleEdit } from './TitleEdit';
-import { Guard, guardNotice } from './Guard';
+import { Guard, guardNotice, Inside } from './Guard';
 
 interface SessionsColumnProps {
   // Only the sessions the person started (data/tree.ts startedByPerson).
@@ -164,7 +164,20 @@ export const SessionsColumn: React.FC<SessionsColumnProps> = ({
         {!empty && listAgent !== null && sessions.length === 0 && (
           <p className="empty no-agent-sessions">No {SESSIONS} of {agents?.find((a) => a.id === listAgent)?.name ?? 'this agent'}.</p>
         )}
-        {sessions.length > 0 && <Rows label={Sessions}>{sessions.map((s) => {
+        {/* A record the row cannot draw, or whose facts cannot be worked out
+            (a cost that is not a number, say), fails that row alone. The row
+            is drawn again when the record is read again. */}
+        {sessions.length > 0 && <Rows label={Sessions}>{sessions.map((s) => (
+          <Guard
+            key={s.id}
+            resetKeys={[s]}
+            fallback={(error, retry) => (
+              <div className="row sess" role="listitem" data-session={String(s.id)}>
+                {guardNotice(error, retry)}
+              </div>
+            )}
+          >
+          <Inside>{() => {
           const isSelected = selectedSessionId === s.id;
           const ago = formatAgo(s.last, now);
           const atWork = statuses.get(s.id);
@@ -205,18 +218,7 @@ export const SessionsColumn: React.FC<SessionsColumnProps> = ({
           // The selected row is the session's header: its name starts a
           // rename, and it adds the session id with a copy button.
           const pick = !isSelected && !isEditing;
-          // A record the row cannot draw fails that row alone, and its row is
-          // drawn again when the record next changes.
           return (
-            <Guard
-              key={s.id}
-              resetKey={s.last}
-              fallback={(error, retry) => (
-                <div className="row sess" role="listitem" data-session={s.id}>
-                  {guardNotice(error, retry)}
-                </div>
-              )}
-            >
             <Row
               className="sess"
               data-session={s.id}
@@ -249,9 +251,10 @@ export const SessionsColumn: React.FC<SessionsColumnProps> = ({
               }
               actions={onRename && !isEditing && <RowAction act="edit" name={s.title} onClick={() => setEditing(s.id)} />}
             />
-            </Guard>
           );
-        })}</Rows>}
+          }}</Inside>
+          </Guard>
+        ))}</Rows>}
         {onToggleArchived && (
           <Button kind="quiet" small className="show-archived" onClick={onToggleArchived}>
             {showArchived ? 'Hide archived' : `Show archived${archivedCount ? ` (${archivedCount})` : ''}`}
